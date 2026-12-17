@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="スクリプトと音声ファイルを結びつけて、任意の行からワンクリックで音声を再生できるWebアプリケーション">
+    <title>ScriptSync - スクリプト音声同期プレイヤー</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- ヘッダー -->
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="audio-waveform" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight leading-tight">ScriptSync</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">スクリプト＆音声 同期プレイヤー</p>
+                </div>
+            </div>
+
+            <!-- モード切替 & プロジェクト保存/読込 -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- モード切替タブ -->
+                <div class="bg-slate-100 dark:bg-slate-700/70 p-1 rounded-xl flex items-center text-sm font-medium">
+                    <button id="modePlayBtn" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-600 text-indigo-600 dark:text-indigo-300 shadow-sm transition-all flex items-center gap-1.5">
+                        <i data-lucide="play-circle" class="w-4 h-4"></i>
+                        <span>再生モード</span>
+                    </button>
+                    <button id="modeSyncBtn" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5">
+                        <i data-lucide="link" class="w-4 h-4"></i>
+                        <span>紐付け(編集)</span>
+                    </button>
+                </div>
+
+                <!-- データ管理ボタン -->
+                <div class="flex items-center gap-1.5 ml-1">
+                    <button id="demoBtn" title="サンプルデータを読み込む" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors text-xs font-medium flex items-center gap-1 border border-slate-200 dark:border-slate-700">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+                        <span class="hidden sm:inline">デモを試す</span>
+                    </button>
+                    <button id="exportJsonBtn" title="音声とスクリプトをまとめて保存" class="px-2.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors border border-slate-200 dark:border-slate-700 text-xs font-medium flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-4 h-4 text-indigo-500"></i>
+                        <span class="hidden sm:inline">音声ごと保存</span>
+                    </button>
+                    <label title="保存したプロジェクトファイルを読み込む" class="px-2.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors border border-slate-200 dark:border-slate-700 text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="upload" class="w-4 h-4 text-emerald-500"></i>
+                        <span class="hidden sm:inline">読込</span>
+                        <input type="file" id="importJsonInput" accept=".json" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 flex flex-col gap-6 pb-36">
+
+        <!-- 使い方クイックガイド（閉じるボタン付き） -->
+        <div id="guideBanner" class="bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl p-3.5 sm:px-5 flex items-start sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-indigo-900 dark:text-indigo-200">
+                <span class="font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-md">使い方</span>
+                <span><strong>①</strong> スクリプトと音声をアップ</span>
+                <span class="text-indigo-400">→</span>
+                <span><strong>②</strong> 「紐付け(編集)」で各行に時間をセット</span>
+                <span class="text-indigo-400">→</span>
+                <span><strong>③</strong> 「再生モード」で行をクリックして頭出し再生！（「音声ごと保存」で共有も可）</span>
+            </div>
+            <button id="closeGuideBtn" title="ガイドを閉じる" class="text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-200 p-1 shrink-0">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- ファイルアップロード＆入力エリア（折りたたみ可能） -->
+        <section id="setupSection" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 shadow-sm transition-all">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-semibold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                    <i data-lucide="folder-up" class="w-4 h-4 text-indigo-500"></i>
+                    <span>素材のアップロード・入力</span>
+                </h2>
+                <button id="toggleSetupBtn" class="text-xs text-slate-500 hover:text-indigo-600 dark:text-slate-400 flex items-center gap-1">
+                    <span id="toggleSetupText">折りたたむ</span>
+                    <i data-lucide="chevron-up" id="toggleSetupIcon" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div id="setupContent" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- 1. テキストアップロード / 貼り付け -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-slate-600 dark:text-slate-300">1. スクリプト (テキスト / .txt / .srt / .vtt)</label>
+                        <label class="text-xs bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-2.5 py-1 rounded-lg cursor-pointer font-medium transition-colors flex items-center gap-1">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                            <span>ファイル選択</span>
+                            <input type="file" id="textFileInput" accept=".txt,.srt,.vtt,.md,.csv" class="hidden">
+                        </label>
+                    </div>
+                    <textarea id="rawScriptInput" rows="3" placeholder="ここにスクリプトを貼り付けるか、右上の「ファイル選択」からテキストファイルをアップロードしてください。&#10;※ [00:15] のようなタイムスタンプが含まれていると自動で紐付けられます。" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="flex items-center gap-1.5 cursor-pointer text-xs text-slate-600 dark:text-slate-300 select-none">
+                            <input type="checkbox" id="splitSentencesCheck" class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <span>ピリオド（. / 。）ごとに1文ずつ分割する</span>
+                        </label>
+                        <button id="parseScriptBtn" class="bg-slate-800 dark:bg-indigo-600 hover:bg-slate-700 dark:hover:bg-indigo-500 text-white text-xs font-medium px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm ml-auto">
+                            <i data-lucide="list-plus" class="w-4 h-4"></i>
+                            <span>スクリプトを反映する</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. 音声ファイルアップロード -->
+                <div class="flex flex-col gap-2">
+                    <label class="text-xs font-medium text-slate-600 dark:text-slate-300">2. 音声ファイル (MP3, WAV, M4A, OGG など)</label>
+                    <label id="audioDropZone" class="flex-1 border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer bg-slate-50/50 dark:bg-slate-900/30 transition-colors min-h-[116px]">
+                        <i data-lucide="music" class="w-7 h-7 text-indigo-500 mb-1.5"></i>
+                        <span id="audioFileNameDisplay" class="text-sm font-medium text-slate-700 dark:text-slate-200">クリックまたはドラッグ＆ドロップで音声を選択</span>
+                        <span class="text-xs text-slate-400 mt-0.5">ブラウザ内でローカル処理されます（サーバー送信なし）</span>
+                        <input type="file" id="audioFileInput" accept="audio/*,video/*" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- 編集モード用ツールバー（編集モード時のみ表示） -->
+        <div id="syncToolbar" class="hidden bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-amber-800 dark:text-amber-200 text-sm">
+                <i data-lucide="info" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0"></i>
+                <div>
+                    <p class="font-semibold">紐付け（タイムスタンプ設定）モード</p>
+                    <p class="text-xs opacity-90">音声を再生しながら各行の「現在位置をセット」を押す（0.8秒前に自動補正）か、秒数を直接入力して紐付けます。</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="autoDistributeBtn" class="text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 px-3 py-2 rounded-xl font-medium transition-colors shadow-sm">
+                    均等に時間を仮割り当て
+                </button>
+                <button id="clearTimestampsBtn" class="text-xs bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 px-3 py-2 rounded-xl font-medium transition-colors shadow-sm">
+                    時間をすべてリセット
+                </button>
+            </div>
+        </div>
+
+        <!-- スクリプト表示・インタラクションエリア -->
+        <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex-1 flex flex-col overflow-hidden">
+            <!-- リストヘッダー -->
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/80">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">スクリプト一覧</span>
+                    <span id="lineCountBadge" class="text-xs bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-full font-medium">0 行</span>
+                </div>
+                <div class="flex items-center gap-3 text-xs">
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300 select-none">
+                        <input type="checkbox" id="autoScrollCheck" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+                        <span>再生位置に合わせて自動スクロール</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- スクリプト行コンテナ -->
+            <div id="scriptContainer" class="p-3 sm:p-4 space-y-2 overflow-y-auto max-h-[60vh]">
+                <!-- 初期エンプティステート -->
+                <div id="emptyState" class="py-16 text-center flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+                    <i data-lucide="file-audio" class="w-12 h-12 mb-3 opacity-50"></i>
+                    <p class="text-sm font-medium text-slate-600 dark:text-slate-300">スクリプトがまだありません</p>
+                    <p class="text-xs mt-1 max-w-md">上のエリアからテキストと音声ファイルをアップロードするか、右上の「デモを試す」をクリックしてください。</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 画面下部固定オーディオプレイヤー -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-700 shadow-lg z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col gap-2">
+            <!-- シークバー -->
+            <div class="flex items-center gap-3">
+                <span id="currentTimeDisplay" class="text-xs font-mono text-slate-600 dark:text-slate-300 w-12 text-right">00:00</span>
+                <input type="range" id="seekBar" value="0" min="0" max="100" step="0.1" class="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                <span id="durationDisplay" class="text-xs font-mono text-slate-600 dark:text-slate-300 w-12">00:00</span>
+            </div>
+
+            <!-- コントロールボタン群 -->
+            <div class="relative flex items-center justify-center min-h-[44px]">
+                <!-- 中央：再生コントロール -->
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <button id="skipBackBtn" title="5秒戻る (←キー)" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                    </button>
+                    <button id="prevLineBtn" title="前の行へ" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+                        <i data-lucide="skip-back" class="w-5 h-5"></i>
+                    </button>
+                    <button id="playPauseBtn" title="再生 / 一時停止 (Spaceキー)" class="w-11 h-11 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full flex items-center justify-center shadow-md transition-transform active:scale-95">
+                        <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
+                    </button>
+                    <button id="nextLineBtn" title="次の行へ" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+                        <i data-lucide="skip-forward" class="w-5 h-5"></i>
+                    </button>
+                    <button id="skipForwardBtn" title="5秒進む (→キー)" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+                        <i data-lucide="rotate-cw" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- 右側：再生速度 -->
+                <div class="absolute right-0 flex items-center gap-2 sm:gap-3">
+                    <select id="playbackRateSelect" title="再生速度" class="text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg px-2 py-1.5 border-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+                        <option value="0.75">0.75x</option>
+                        <option value="1" selected>1.0x</option>
+                        <option value="1.25">1.25x</option>
+                        <option value="1.5">1.5x</option>
+                        <option value="2">2.0x</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- トースト通知用コンテナ -->
+    <div id="toastContainer" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 非表示のAudio要素 -->
+    <audio id="audioPlayer" preload="metadata"></audio>
+
+    <script>
+        // アイコンの初期化
+        lucide.createIcons();
+
+        // アプリケーション状態管理
+        const state = {
+            lines: [], // { id: string, text: string, time: number | null }
+            mode: 'play', // 'play' | 'sync'
+            activeLineIndex: -1,
+            audioUrl: null,
+            audioBlob: null, // 保存用に音声のBlobデータを保持
+            audioFileName: '',
+            isDemoAudio: false
+        };
+
+        // DOM要素の取得
+        const audioPlayer = document.getElementById('audioPlayer');
+        const rawScriptInput = document.getElementById('rawScriptInput');
+        const textFileInput = document.getElementById('textFileInput');
+        const audioFileInput = document.getElementById('audioFileInput');
+        const audioDropZone = document.getElementById('audioDropZone');
+        const audioFileNameDisplay = document.getElementById('audioFileNameDisplay');
+        const splitSentencesCheck = document.getElementById('splitSentencesCheck');
+        const parseScriptBtn = document.getElementById('parseScriptBtn');
+        const scriptContainer = document.getElementById('scriptContainer');
+        const emptyState = document.getElementById('emptyState');
+        const lineCountBadge = document.getElementById('lineCountBadge');
+        
+        // モード切替・UI要素
+        const modePlayBtn = document.getElementById('modePlayBtn');
+        const modeSyncBtn = document.getElementById('modeSyncBtn');
+        const syncToolbar = document.getElementById('syncToolbar');
+        const toggleSetupBtn = document.getElementById('toggleSetupBtn');
+        const setupContent = document.getElementById('setupContent');
+        const toggleSetupText = document.getElementById('toggleSetupText');
+        const toggleSetupIcon = document.getElementById('toggleSetupIcon');
+        const autoScrollCheck = document.getElementById('autoScrollCheck');
+        const guideBanner = document.getElementById('guideBanner');
+        const closeGuideBtn = document.getElementById('closeGuideBtn');
+
+        // プレイヤーコントロール
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const seekBar = document.getElementById('seekBar');
+        const currentTimeDisplay = document.getElementById('currentTimeDisplay');
+        const durationDisplay = document.getElementById('durationDisplay');
+        const playbackRateSelect = document.getElementById('playbackRateSelect');
+        const skipBackBtn = document.getElementById('skipBackBtn');
+        const skipForwardBtn = document.getElementById('skipForwardBtn');
+        const prevLineBtn = document.getElementById('prevLineBtn');
+        const nextLineBtn = document.getElementById('nextLineBtn');
+
+        // ガイドバナーを閉じる
+        closeGuideBtn.addEventListener('click', () => {
+            guideBanner.style.display = 'none';
+        });
+
+        // ユーティリティ: トースト通知表示
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const bgColors = {
+                info: 'bg-slate-800 text-white dark:bg-slate-700',
+                success: 'bg-emerald-600 text-white',
+                warning: 'bg-amber-600 text-white',
+                error: 'bg-rose-600 text-white'
+            };
+            toast.className = `${bgColors[type] || bgColors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-0 opacity-100`;
+            toast.textContent = message;
+            document.getElementById('toastContainer').appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ユーティリティ: 秒数を MM:SS または MM:SS.d にフォーマット
+        function formatTime(seconds, showDecimals = false) {
+            if (seconds === null || seconds === undefined || isNaN(seconds)) return '--:--';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            const base = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            if (showDecimals) {
+                const tenths = Math.floor((seconds % 1) * 10);
+                return `${base}.${tenths}`;
+            }
+            return base;
+        }
+
+        // ユーティリティ: 文字列（"01:23" や "83.5"）を秒数に変換
+        function parseTimeString(str) {
+            if (!str) return null;
+            str = str.trim();
+            if (str.includes(':')) {
+                const parts = str.split(':').map(Number);
+                if (parts.some(isNaN)) return null;
+                if (parts.length === 2) return parts[0] * 60 + parts[1];
+                if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+            }
+            const num = parseFloat(str);
+            return isNaN(num) ? null : num;
+        }
+
+        // テキストのパース処理（通常テキスト・タイムスタンプ付き・SRT簡易対応）
+        function parseScriptText(rawText, splitBySentence = false) {
+            let processedText = rawText;
+            if (splitBySentence) {
+                // 英語のピリオド・感嘆符・疑問符（後ろにスペースや引用符が続く場合）および日本語の句点・感嘆符・疑問符の後ろに改行を挿入
+                processedText = processedText
+                    .replace(/([.!?]+["'”’\)\]]*)(\s+)(?=[A-Z0-9"“‘\(\[「『])/g, '$1\n')
+                    .replace(/([。！？]+["'”’\)\]]*)/g, '$1\n');
+            }
+
+            const rawLines = processedText.split(/\r?\n/);
+            const parsed = [];
+            const timeTagRegex = /^\[?(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?)\]?\s*(.*)$/;
+            const srtTimeRegex = /^(\d{2}:\d{2}:\d{2}[.,]\d{3})\s*-->/;
+
+            let pendingSrtTime = null;
+
+            for (let i = 0; i < rawLines.length; i++) {
+                const line = rawLines[i].trim();
+                if (!line) continue;
+
+                // SRTのインデックス番号行をスキップ
+                if (/^\d+$/.test(line) && i + 1 < rawLines.length && srtTimeRegex.test(rawLines[i + 1].trim())) {
+                    continue;
+                }
+
+                // SRTのタイムコード行
+                const srtMatch = line.match(srtTimeRegex);
+                if (srtMatch) {
+                    pendingSrtTime = parseTimeString(srtMatch[1].replace(',', '.'));
+                    continue;
+                }
+
+                if (pendingSrtTime !== null) {
+                    parsed.push({
+                        id: crypto.randomUUID(),
+                        text: line,
+                        time: pendingSrtTime
+                    });
+                    pendingSrtTime = null;
+                    continue;
+                }
+
+                // 行頭のタイムスタンプをチェック
+                const match = line.match(timeTagRegex);
+                if (match && match[2]) {
+                    const sec = parseTimeString(match[1].replace(',', '.'));
+                    parsed.push({
+                        id: crypto.randomUUID(),
+                        text: match[2],
+                        time: sec
+                    });
+                } else {
+                    parsed.push({
+                        id: crypto.randomUUID(),
+                        text: line,
+                        time: null
+                    });
+                }
+            }
+            return parsed;
+        }
+
+        // スクリプト一覧のレンダリング
+        function renderScript() {
+            lineCountBadge.textContent = `${state.lines.length} 行`;
+
+            if (state.lines.length === 0) {
+                scriptContainer.innerHTML = '';
+                scriptContainer.appendChild(emptyState);
+                emptyState.style.display = 'flex';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            scriptContainer.innerHTML = '';
+
+            state.lines.forEach((line, index) => {
+                const isActive = index === state.activeLineIndex;
+                const hasTime = line.time !== null && !isNaN(line.time);
+
+                const row = document.createElement('div');
+                row.id = `script-row-${index}`;
+                row.className = `group rounded-xl p-3 border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                    isActive 
+                        ? 'bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-500 shadow-sm' 
+                        : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-300 dark:hover:border-slate-600'
+                }`;
+
+                // 左側：タイムスタンプバッジ + テキスト本文
+                const leftArea = document.createElement('div');
+                leftArea.className = `flex items-start gap-3 flex-1 ${state.mode === 'play' && hasTime ? 'cursor-pointer' : ''}`;
+                
+                if (state.mode === 'play') {
+                    leftArea.addEventListener('click', () => {
+                        if (hasTime) {
+                            playFromTime(line.time, index);
+                        } else {
+                            showToast('この行にはまだ再生時間が紐付けられていません。「紐付け(編集)」モードで時間を設定してください。', 'warning');
+                        }
+                    });
+                }
+
+                // タイムスタンプ表示バッジ
+                const timeBadge = document.createElement('span');
+                timeBadge.className = `font-mono text-xs px-2 py-1 rounded-lg shrink-0 mt-0.5 flex items-center gap-1 ${
+                    hasTime 
+                        ? (isActive ? 'bg-indigo-600 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 font-medium')
+                        : 'bg-slate-100 dark:bg-slate-700/50 text-slate-400 dark:text-slate-500'
+                }`;
+                timeBadge.innerHTML = hasTime 
+                    ? `<i data-lucide="play" class="w-3 h-3"></i>${formatTime(line.time, true)}`
+                    : `未設定`;
+
+                // テキスト表示
+                const textEl = document.createElement('p');
+                textEl.className = `text-sm sm:text-base leading-relaxed flex-1 ${
+                    isActive ? 'text-indigo-950 dark:text-white font-medium' : 'text-slate-700 dark:text-slate-200'
+                }`;
+                textEl.textContent = line.text;
+
+                leftArea.appendChild(timeBadge);
+                leftArea.appendChild(textEl);
+                row.appendChild(leftArea);
+
+                // 右側：編集モード時のコントロール
+                if (state.mode === 'sync') {
+                    const controls = document.createElement('div');
+                    controls.className = 'flex items-center gap-1.5 self-end sm:self-center shrink-0';
+
+                    // 「現在位置をセット」ボタン（0.8秒前補正）
+                    const stampBtn = document.createElement('button');
+                    stampBtn.className = 'bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 shadow-sm';
+                    stampBtn.innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5"></i><span>現在位置をセット</span>`;
+                    stampBtn.title = '現在の音声再生時間から0.8秒戻した位置をこの行に紐付けます';
+                    stampBtn.addEventListener('click', () => {
+                        const current = audioPlayer.currentTime || 0;
+                        const adjustedTime = Math.max(0, current - 0.8);
+                        state.lines[index].time = Math.round(adjustedTime * 10) / 10;
+                        renderScript();
+                        showToast(`行 ${index + 1} に ${formatTime(state.lines[index].time, true)} をセットしました（-0.8秒補正）`, 'success');
+                    });
+
+                    // 秒数直接入力フィールド
+                    const timeInput = document.createElement('input');
+                    timeInput.type = 'text';
+                    timeInput.placeholder = '00:00';
+                    timeInput.value = hasTime ? formatTime(line.time, true) : '';
+                    timeInput.title = '時間を直接入力 (例: 01:15 や 75.5)';
+                    timeInput.className = 'w-20 text-xs font-mono text-center bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg py-1.5 px-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+                    timeInput.addEventListener('change', (e) => {
+                        const val = e.target.value.trim();
+                        if (val === '') {
+                            state.lines[index].time = null;
+                        } else {
+                            const parsedSec = parseTimeString(val);
+                            if (parsedSec !== null && parsedSec >= 0) {
+                                state.lines[index].time = parsedSec;
+                            } else {
+                                showToast('時間の形式が正しくありません (例: 01:23 または 83.5)', 'error');
+                            }
+                        }
+                        renderScript();
+                    });
+
+                    // テスト再生ボタン
+                    const testPlayBtn = document.createElement('button');
+                    testPlayBtn.className = 'p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors';
+                    testPlayBtn.title = 'この行の時間から再生';
+                    testPlayBtn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i>`;
+                    testPlayBtn.addEventListener('click', () => {
+                        if (state.lines[index].time !== null) {
+                            playFromTime(state.lines[index].time, index);
+                        } else {
+                            showToast('時間が設定されていません', 'warning');
+                        }
+                    });
+
+                    controls.appendChild(stampBtn);
+                    controls.appendChild(timeInput);
+                    controls.appendChild(testPlayBtn);
+                    row.appendChild(controls);
+                }
+
+                scriptContainer.appendChild(row);
+            });
+
+            lucide.createIcons();
+        }
+
+        // 指定した時間から再生
+        function playFromTime(seconds, lineIndex = -1) {
+            if (!audioPlayer.src) {
+                showToast('先に音声ファイルをアップロードしてください', 'warning');
+                return;
+            }
+            audioPlayer.currentTime = seconds;
+            audioPlayer.play().catch(err => {
+                console.error(err);
+                showToast('音声の再生に失敗しました', 'error');
+            });
+            if (lineIndex !== -1) {
+                setActiveLine(lineIndex, false);
+            }
+        }
+
+        // アクティブな行の更新とハイライト
+        function setActiveLine(index, shouldScroll = true) {
+            if (state.activeLineIndex === index) return;
+            state.activeLineIndex = index;
+            renderScript();
+
+            if (index >= 0 && state.lines[index]) {
+                if (shouldScroll && autoScrollCheck.checked) {
+                    const rowEl = document.getElementById(`script-row-${index}`);
+                    if (rowEl) {
+                        rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                }
+            }
+        }
+
+        // 再生時間に応じたアクティブ行の自動判定
+        function syncHighlightWithAudio() {
+            const current = audioPlayer.currentTime;
+            let matchedIndex = -1;
+
+            for (let i = 0; i < state.lines.length; i++) {
+                const t = state.lines[i].time;
+                if (t !== null && t <= current + 0.15) {
+                    if (matchedIndex === -1 || t >= state.lines[matchedIndex].time) {
+                        matchedIndex = i;
+                    }
+                }
+            }
+
+            if (matchedIndex !== -1 && matchedIndex !== state.activeLineIndex) {
+                setActiveLine(matchedIndex, true);
+            }
+        }
+
+        // テキストファイル読み込み
+        textFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                rawScriptInput.value = event.target.result;
+                state.lines = parseScriptText(event.target.result, splitSentencesCheck.checked);
+                state.activeLineIndex = -1;
+                renderScript();
+                showToast(`「${file.name}」を読み込みました (${state.lines.length}行)`, 'success');
+            };
+            reader.readAsText(file);
+        });
+
+        // テキストエリア反映ボタン
+        parseScriptBtn.addEventListener('click', () => {
+            const text = rawScriptInput.value;
+            if (!text.trim()) {
+                showToast('スクリプトのテキストを入力してください', 'warning');
+                return;
+            }
+            state.lines = parseScriptText(text, splitSentencesCheck.checked);
+            state.activeLineIndex = -1;
+            renderScript();
+            showToast(`${state.lines.length}行のスクリプトを反映しました`, 'success');
+        });
+
+        // 音声ファイル読み込み処理
+        function handleAudioFile(file) {
+            if (!file) return;
+            if (state.audioUrl) {
+                URL.revokeObjectURL(state.audioUrl);
+            }
+            state.audioBlob = file;
+            state.audioUrl = URL.createObjectURL(file);
+            state.audioFileName = file.name;
+            state.isDemoAudio = false;
+
+            audioPlayer.src = state.audioUrl;
+            audioFileNameDisplay.textContent = `選択中: ${file.name}`;
+            showToast(`音声「${file.name}」を読み込みました`, 'success');
+        }
+
+        // 音声ファイル選択・ドラッグ＆ドロップのイベント登録
+        audioFileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleAudioFile(e.target.files[0]);
+            }
+        });
+
+        audioDropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            audioDropZone.classList.add('border-indigo-500', 'bg-indigo-50/50', 'dark:bg-indigo-900/20');
+        });
+
+        audioDropZone.addEventListener('dragleave', () => {
+            audioDropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50', 'dark:bg-indigo-900/20');
+        });
+
+        audioDropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            audioDropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50', 'dark:bg-indigo-900/20');
+            if (e.dataTransfer.files.length > 0) {
+                handleAudioFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        // ユーティリティ: BlobをBase64 DataURLに変換
+        function blobToDataURL(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        // JSONエクスポート（音声ファイルとスクリプトをまとめて保存）
+        document.getElementById('exportJsonBtn').addEventListener('click', async () => {
+            if (state.lines.length === 0 && !state.audioBlob) {
+                showToast('保存するスクリプトまたは音声がありません', 'warning');
+                return;
+            }
+
+            showToast('音声とスクリプトをまとめて保存ファイルを生成しています...', 'info');
+
+            try {
+                let audioDataUrl = null;
+                if (state.audioBlob) {
+                    audioDataUrl = await blobToDataURL(state.audioBlob);
+                }
+
+                const data = {
+                    version: 2,
+                    exportedAt: new Date().toISOString(),
+                    audioFileName: state.audioFileName || 'audio.wav',
+                    audioDataUrl: audioDataUrl,
+                    lines: state.lines
+                };
+
+                const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const baseName = state.audioFileName ? state.audioFileName.replace(/\.[^/.]+$/, "") : 'scriptsync';
+                a.href = url;
+                a.download = `${baseName}_project.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+
+                if (audioDataUrl) {
+                    showToast('音声ファイルとスクリプトをまとめて保存しました！', 'success');
+                } else {
+                    showToast('スクリプトの紐付けデータを保存しました（音声は未選択）', 'success');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('保存ファイルの生成中にエラーが発生しました（ファイルサイズが大きすぎる可能性があります）', 'error');
+            }
+        });
+
+        // JSONインポート（音声ファイルとスクリプトをまとめて復元）
+        document.getElementById('importJsonInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    if (Array.isArray(data.lines)) {
+                        state.lines = data.lines;
+                        rawScriptInput.value = state.lines.map(l => l.time !== null ? `[${formatTime(l.time, true)}] ${l.text}` : l.text).join('\n');
+                        state.activeLineIndex = -1;
+                        renderScript();
+
+                        if (data.audioDataUrl) {
+                            const res = await fetch(data.audioDataUrl);
+                            const blob = await res.blob();
+                            if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+                            state.audioBlob = blob;
+                            state.audioUrl = URL.createObjectURL(blob);
+                            state.audioFileName = data.audioFileName || 'restored_audio';
+                            
+                            audioPlayer.src = state.audioUrl;
+                            audioFileNameDisplay.textContent = `復元済み: ${state.audioFileName}`;
+                            showToast('音声ファイルとスクリプトをまとめて復元しました！すぐに再生できます。', 'success');
+                        } else {
+                            showToast('スクリプトデータを読み込みました。音声ファイルも選択してください。', 'success');
+                        }
+                    } else {
+                        throw new Error('Invalid format');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    showToast('保存ファイルの読み込みに失敗しました', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        // モード切替
+        function switchMode(newMode) {
+            state.mode = newMode;
+            if (newMode === 'play') {
+                modePlayBtn.className = 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-600 text-indigo-600 dark:text-indigo-300 shadow-sm transition-all flex items-center gap-1.5';
+                modeSyncBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5';
+                syncToolbar.classList.add('hidden');
+            } else {
+                modeSyncBtn.className = 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-600 text-amber-600 dark:text-amber-300 shadow-sm transition-all flex items-center gap-1.5';
+                modePlayBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5';
+                syncToolbar.classList.remove('hidden');
+            }
+            renderScript();
+        }
+
+        modePlayBtn.addEventListener('click', () => switchMode('play'));
+        modeSyncBtn.addEventListener('click', () => switchMode('sync'));
+
+        // セットアップエリアの折りたたみ
+        let isSetupOpen = true;
+        toggleSetupBtn.addEventListener('click', () => {
+            isSetupOpen = !isSetupOpen;
+            setupContent.style.display = isSetupOpen ? 'grid' : 'none';
+            toggleSetupText.textContent = isSetupOpen ? '折りたたむ' : '展開する';
+            toggleSetupIcon.setAttribute('data-lucide', isSetupOpen ? 'chevron-up' : 'chevron-down');
+            lucide.createIcons();
+        });
+
+        // 編集ツールバー：均等仮割り当て
+        document.getElementById('autoDistributeBtn').addEventListener('click', () => {
+            if (state.lines.length === 0) return;
+            const totalDuration = audioPlayer.duration;
+            if (!totalDuration || isNaN(totalDuration)) {
+                showToast('先に音声ファイルを読み込んでください', 'warning');
+                return;
+            }
+            const interval = totalDuration / state.lines.length;
+            state.lines.forEach((line, idx) => {
+                line.time = Math.round(idx * interval * 10) / 10;
+            });
+            renderScript();
+            showToast('音声の長さに応じて時間を均等に仮割り当てしました', 'success');
+        });
+
+        // 編集ツールバー：時間リセット
+        document.getElementById('clearTimestampsBtn').addEventListener('click', () => {
+            state.lines.forEach(line => line.time = null);
+            renderScript();
+            showToast('すべてのタイムスタンプをリセットしました', 'info');
+        });
+
+        // デモデータ生成
+        document.getElementById('demoBtn').addEventListener('click', async () => {
+            showToast('デモ用のスクリプトとガイド音声を生成しています...', 'info');
+            
+            const demoScript = [
+                { id: crypto.randomUUID(), text: "1. こんにちは！ScriptSyncのデモへようこそ。", time: 0.0 },
+                { id: crypto.randomUUID(), text: "2. 再生モードでは、このように任意の行をクリックするだけで、その場所から音声を再生できます。", time: 3.0 },
+                { id: crypto.randomUUID(), text: "3. 語学学習のシャドーイングや、ポッドキャスト・会議録音の頭出しに最適です。", time: 6.0 },
+                { id: crypto.randomUUID(), text: "4. 右上の「紐付け(編集)」に切り替えると、自分のテキストと音声を自由にリンクできます。", time: 9.0 },
+                { id: crypto.randomUUID(), text: "5. ぜひお手持ちのテキストと音声ファイルをアップロードしてお試しください！", time: 12.0 }
+            ];
+
+            const sampleRate = 22050;
+            const duration = 15;
+            const numSamples = sampleRate * duration;
+            const buffer = new ArrayBuffer(44 + numSamples * 2);
+            const view = new DataView(buffer);
+
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + numSamples * 2, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, numSamples * 2, true);
+
+            const freqs = [523.25, 587.33, 659.25, 783.99, 1046.50];
+            for (let i = 0; i < numSamples; i++) {
+                const t = i / sampleRate;
+                const segment = Math.floor(t / 3);
+                const localT = t % 3;
+                const freq = freqs[segment] || 440;
+                const env = Math.exp(-localT * 3.5);
+                const sample = Math.sin(2 * Math.PI * freq * t) * env * 0.4;
+                view.setInt16(44 + i * 2, sample * 0x7FFF, true);
+            }
+
+            const blob = new Blob([buffer], { type: 'audio/wav' });
+            if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+            state.audioBlob = blob;
+            state.audioUrl = URL.createObjectURL(blob);
+            state.audioFileName = 'demo_guide_chimes.wav';
+
+            audioPlayer.src = state.audioUrl;
+            audioFileNameDisplay.textContent = 'デモ音声: 3秒ごとの合図音 (15秒)';
+            rawScriptInput.value = demoScript.map(l => `[${formatTime(l.time, true)}] ${l.text}`).join('\n');
+            state.lines = demoScript;
+            state.activeLineIndex = -1;
+            switchMode('play');
+            showToast('デモの準備が整いました！行をクリックして再生してみてください。', 'success');
+        });
+
+        // オーディオプレイヤーのイベントリスナー
+        playPauseBtn.addEventListener('click', () => {
+            if (!audioPlayer.src) {
+                showToast('音声ファイルを選択してください', 'warning');
+                return;
+            }
+            if (audioPlayer.paused) {
+                audioPlayer.play();
+            } else {
+                audioPlayer.pause();
+            }
+        });
+
+        audioPlayer.addEventListener('play', () => {
+            playPauseBtn.innerHTML = '<i data-lucide="pause" class="w-5 h-5"></i>';
+            lucide.createIcons();
+        });
+
+        audioPlayer.addEventListener('pause', () => {
+            playPauseBtn.innerHTML = '<i data-lucide="play" class="w-5 h-5 ml-0.5"></i>';
+            lucide.createIcons();
+        });
+
+        audioPlayer.addEventListener('loadedmetadata', () => {
+            seekBar.max = audioPlayer.duration;
+            durationDisplay.textContent = formatTime(audioPlayer.duration);
+        });
+
+        audioPlayer.addEventListener('timeupdate', () => {
+            seekBar.value = audioPlayer.currentTime;
+            currentTimeDisplay.textContent = formatTime(audioPlayer.currentTime);
+            syncHighlightWithAudio();
+        });
+
+        seekBar.addEventListener('input', () => {
+            audioPlayer.currentTime = seekBar.value;
+            currentTimeDisplay.textContent = formatTime(seekBar.value);
+        });
+
+        playbackRateSelect.addEventListener('change', (e) => {
+            audioPlayer.playbackRate = parseFloat(e.target.value);
+        });
+
+        skipBackBtn.addEventListener('click', () => {
+            if (audioPlayer.src) audioPlayer.currentTime = Math.max(0, audioPlayer.currentTime - 5);
+        });
+
+        skipForwardBtn.addEventListener('click', () => {
+            if (audioPlayer.src) audioPlayer.currentTime = Math.min(audioPlayer.duration || 0, audioPlayer.currentTime + 5);
+        });
+
+        prevLineBtn.addEventListener('click', () => {
+            const targetIdx = Math.max(0, state.activeLineIndex - 1);
+            if (state.lines[targetIdx] && state.lines[targetIdx].time !== null) {
+                playFromTime(state.lines[targetIdx].time, targetIdx);
+            }
+        });
+
+        nextLineBtn.addEventListener('click', () => {
+            const targetIdx = Math.min(state.lines.length - 1, state.activeLineIndex + 1);
+            if (state.lines[targetIdx] && state.lines[targetIdx].time !== null) {
+                playFromTime(state.lines[targetIdx].time, targetIdx);
+            }
+        });
+
+        // キーボードショートカット
+        document.addEventListener('keydown', (e) => {
+            if (['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                playPauseBtn.click();
+            } else if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                skipBackBtn.click();
+            } else if (e.code === 'ArrowRight') {
+                e.preventDefault();
+                skipForwardBtn.click();
+            }
+        });
+    </script>
+</body>
+</html>
