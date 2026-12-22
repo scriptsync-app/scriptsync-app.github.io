@@ -163,7 +163,7 @@
                 <i data-lucide="info" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0"></i>
                 <div>
                     <p class="font-semibold">紐付け（タイムスタンプ設定）モード</p>
-                    <p class="text-xs opacity-90">音声を再生しながら各行の「現在位置をセット」を押す（0.8秒前に自動補正）か、秒数を直接入力して紐付けます。</p>
+                    <p class="text-xs opacity-90">音声を再生しながら各行の「現在位置をセット」を押すか、秒数を直接入力して紐付けます。</p>
                 </div>
             </div>
             <div class="flex items-center gap-2">
@@ -491,13 +491,13 @@
                     const stampBtn = document.createElement('button');
                     stampBtn.className = 'bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 shadow-sm';
                     stampBtn.innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5"></i><span>現在位置をセット</span>`;
-                    stampBtn.title = '現在の音声再生時間から0.8秒戻した位置をこの行に紐付けます';
+                    stampBtn.title = '再生中の位置をこの行に紐付けます';
                     stampBtn.addEventListener('click', () => {
                         const current = audioPlayer.currentTime || 0;
                         const adjustedTime = Math.max(0, current - 0.8);
                         state.lines[index].time = Math.round(adjustedTime * 10) / 10;
                         renderScript();
-                        showToast(`行 ${index + 1} に ${formatTime(state.lines[index].time, true)} をセットしました（-0.8秒補正）`, 'success');
+                        showToast(`行 ${index + 1} に ${formatTime(state.lines[index].time, true)} をセットしました`, 'success');
                     });
 
                     // 秒数直接入力フィールド
