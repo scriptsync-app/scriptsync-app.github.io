@@ -1,0 +1,216 @@
+
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- ヘッダー -->
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="audio-waveform" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight leading-tight">ScriptSync</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">スクリプト＆音声 同期プレイヤー</p>
+                </div>
+            </div>
+
+            <!-- モード切替 & プロジェクト保存/読込 -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- モード切替タブ -->
+                <div class="bg-slate-100 dark:bg-slate-700/70 p-1 rounded-xl flex items-center text-sm font-medium">
+                    <button id="modePlayBtn" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-600 text-indigo-600 dark:text-indigo-300 shadow-sm transition-all flex items-center gap-1.5">
+                        <i data-lucide="play-circle" class="w-4 h-4"></i>
+                        <span>再生モード</span>
+                    </button>
+                    <button id="modeSyncBtn" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5">
+                        <i data-lucide="link" class="w-4 h-4"></i>
+                        <span>紐付け(編集)</span>
+                    </button>
+                </div>
+
+                <!-- データ管理ボタン -->
+                <div class="flex items-center gap-1.5 ml-1">
+                    <button id="demoBtn" title="サンプルデータを読み込む" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors text-xs font-medium flex items-center gap-1 border border-slate-200 dark:border-slate-700">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+                        <span class="hidden sm:inline">デモを試す</span>
+                    </button>
+                    <button id="exportJsonBtn" title="音声とスクリプトをまとめて保存" class="px-2.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors border border-slate-200 dark:border-slate-700 text-xs font-medium flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-4 h-4 text-indigo-500"></i>
+                        <span class="hidden sm:inline">音声ごと保存</span>
+                    </button>
+                    <label title="保存したプロジェクトファイルを読み込む" class="px-2.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors border border-slate-200 dark:border-slate-700 text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="upload" class="w-4 h-4 text-emerald-500"></i>
+                        <span class="hidden sm:inline">読込</span>
+                        <input type="file" id="importJsonInput" accept=".json" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 flex flex-col gap-6 pb-36">
+
+        <!-- 使い方クイックガイド（閉じるボタン付き） -->
+        <div id="guideBanner" class="bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 rounded-2xl p-3.5 sm:px-5 flex items-start sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-indigo-900 dark:text-indigo-200">
+                <span class="font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-md">使い方</span>
+                <span><strong>①</strong> スクリプトと音声をアップ</span>
+                <span class="text-indigo-400">→</span>
+                <span><strong>②</strong> 「紐付け(編集)」で各行に時間をセット</span>
+                <span class="text-indigo-400">→</span>
+                <span><strong>③</strong> 「再生モード」で行をクリックして頭出し再生！（「音声ごと保存」で共有も可）</span>
+            </div>
+            <button id="closeGuideBtn" title="ガイドを閉じる" class="text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-200 p-1 shrink-0">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- ファイルアップロード＆入力エリア（折りたたみ可能） -->
+        <section id="setupSection" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 shadow-sm transition-all">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-semibold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                    <i data-lucide="folder-up" class="w-4 h-4 text-indigo-500"></i>
+                    <span>素材のアップロード・入力</span>
+                </h2>
+                <button id="toggleSetupBtn" class="text-xs text-slate-500 hover:text-indigo-600 dark:text-slate-400 flex items-center gap-1">
+                    <span id="toggleSetupText">折りたたむ</span>
+                    <i data-lucide="chevron-up" id="toggleSetupIcon" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div id="setupContent" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- 1. テキストアップロード / 貼り付け -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-slate-600 dark:text-slate-300">1. スクリプト (テキスト / .txt / .srt / .vtt)</label>
+                        <label class="text-xs bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 px-2.5 py-1 rounded-lg cursor-pointer font-medium transition-colors flex items-center gap-1">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                            <span>ファイル選択</span>
+                            <input type="file" id="textFileInput" accept=".txt,.srt,.vtt,.md,.csv" class="hidden">
+                        </label>
+                    </div>
+                    <textarea id="rawScriptInput" rows="3" placeholder="ここにスクリプトを貼り付けるか、右上の「ファイル選択」からテキストファイルをアップロードしてください。&#10;※ [00:15] のようなタイムスタンプが含まれていると自動で紐付けられます。" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="flex items-center gap-1.5 cursor-pointer text-xs text-slate-600 dark:text-slate-300 select-none">
+                            <input type="checkbox" id="splitSentencesCheck" class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <span>ピリオド（. / 。）ごとに1文ずつ分割する</span>
+                        </label>
+                        <button id="parseScriptBtn" class="bg-slate-800 dark:bg-indigo-600 hover:bg-slate-700 dark:hover:bg-indigo-500 text-white text-xs font-medium px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5 shadow-sm ml-auto">
+                            <i data-lucide="list-plus" class="w-4 h-4"></i>
+                            <span>スクリプトを反映する</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. 音声ファイルアップロード -->
+                <div class="flex flex-col gap-2">
+                    <label class="text-xs font-medium text-slate-600 dark:text-slate-300">2. 音声ファイル (MP3, WAV, M4A, OGG など)</label>
+                    <label id="audioDropZone" class="flex-1 border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-xl p-4 flex flex-col items-center justify-center text-center cursor-pointer bg-slate-50/50 dark:bg-slate-900/30 transition-colors min-h-[116px]">
+                        <i data-lucide="music" class="w-7 h-7 text-indigo-500 mb-1.5"></i>
+                        <span id="audioFileNameDisplay" class="text-sm font-medium text-slate-700 dark:text-slate-200">クリックまたはドラッグ＆ドロップで音声を選択</span>
+                        <span class="text-xs text-slate-400 mt-0.5">ブラウザ内でローカル処理されます（サーバー送信なし）</span>
+                        <input type="file" id="audioFileInput" accept="audio/*,video/*" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- 編集モード用ツールバー（編集モード時のみ表示） -->
+        <div id="syncToolbar" class="hidden bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-amber-800 dark:text-amber-200 text-sm">
+                <i data-lucide="info" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0"></i>
+                <div>
+                    <p class="font-semibold">紐付け（タイムスタンプ設定）モード</p>
+                    <p class="text-xs opacity-90">音声を再生しながら各行の「現在位置をセット」を押すか、秒数を直接入力して紐付けます。</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="autoDistributeBtn" class="text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 px-3 py-2 rounded-xl font-medium transition-colors shadow-sm">
+                    均等に時間を仮割り当て
+                </button>
+                <button id="clearTimestampsBtn" class="text-xs bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 px-3 py-2 rounded-xl font-medium transition-colors shadow-sm">
+                    時間をすべてリセット
+                </button>
+            </div>
+        </div>
+
+        <!-- スクリプト表示・インタラクションエリア -->
+        <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex-1 flex flex-col overflow-hidden">
+            <!-- リストヘッダー -->
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/80">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">スクリプト一覧</span>
+                    <span id="lineCountBadge" class="text-xs bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-full font-medium">0 行</span>
+                </div>
+                <div class="flex items-center gap-3 text-xs">
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300 select-none">
+                        <input type="checkbox" id="autoScrollCheck" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+                        <span>再生位置に合わせて自動スクロール</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- スクリプト行コンテナ -->
+            <div id="scriptContainer" class="p-3 sm:p-4 space-y-2 overflow-y-auto max-h-[60vh]">
+                <!-- 初期エンプティステート -->
+                <div id="emptyState" class="py-16 text-center flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+                    <i data-lucide="file-audio" class="w-12 h-12 mb-3 opacity-50"></i>
+                    <p class="text-sm font-medium text-slate-600 dark:text-slate-300">スクリプトがまだありません</p>
+                    <p class="text-xs mt-1 max-w-md">上のエリアからテキストと音声ファイルをアップロードするか、右上の「デモを試す」をクリックしてください。</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 画面下部固定オーディオプレイヤー -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-700 shadow-lg z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col gap-2">
+            <!-- シークバー -->
+            <div class="flex items-center gap-3">
+                <span id="currentTimeDisplay" class="text-xs font-mono text-slate-600 dark:text-slate-300 w-12 text-right">00:00</span>
+                <input type="range" id="seekBar" value="0" min="0" max="100" step="0.1" class="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                <span id="durationDisplay" class="text-xs font-mono text-slate-600 dark:text-slate-300 w-12">00:00</span>
+            </div>
+
+            <!-- コントロールボタン群 -->
+            <div class="relative flex items-center justify-center min-h-[44px]">
+                <!-- 中央：再生コントロール -->
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <button id="skipBackBtn" title="5秒戻る (←キー)" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                    </button>
+                    <button id="prevLineBtn" title="前の行へ" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+                        <i data-lucide="skip-back" class="w-5 h-5"></i>
+                    </button>
+                    <button id="playPauseBtn" title="再生 / 一時停止 (Spaceキー)" class="w-11 h-11 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full flex items-center justify-center shadow-md transition-transform active:scale-95">
+                        <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
+                    </button>
+                    <button id="nextLineBtn" title="次の行へ" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+                        <i data-lucide="skip-forward" class="w-5 h-5"></i>
+                    </button>
+                    <button id="skipForwardBtn" title="5秒進む (→キー)" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+                        <i data-lucide="rotate-cw" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- 右側：再生速度 -->
+                <div class="absolute right-0 flex items-center gap-2 sm:gap-3">
+                    <select id="playbackRateSelect" title="再生速度" class="text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg px-2 py-1.5 border-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+                        <option value="0.75">0.75x</option>
+                        <option value="1" selected>1.0x</option>
+                        <option value="1.25">1.25x</option>
+                        <option value="1.5">1.5x</option>
+                        <option value="2">2.0x</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- トースト通知用コンテナ -->
+    <div id="toastContainer" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 非表示のAudio要素 -->
+    <audio id="audioPlayer" preload="metadata"></audio>
