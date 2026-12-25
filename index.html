@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <style>
+<style>
         body {
             font-family: 'Inter', 'Noto Sans JP', sans-serif;
         }
@@ -38,7 +38,7 @@
         .dark ::-webkit-scrollbar-thumb:hover {
             background: #64748b;
         }
-    </style>
+</style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
 
@@ -254,7 +254,6 @@
 
     <!-- 非表示のAudio要素 -->
     <audio id="audioPlayer" preload="metadata"></audio>
-
     <script>
         // アイコンの初期化
         lucide.createIcons();
@@ -266,8 +265,7 @@
             activeLineIndex: -1,
             audioUrl: null,
             audioBlob: null, // 保存用に音声のBlobデータを保持
-            audioFileName: '',
-            isDemoAudio: false
+            audioFileName: ''
         };
 
         // DOM要素の取得
@@ -282,7 +280,7 @@
         const scriptContainer = document.getElementById('scriptContainer');
         const emptyState = document.getElementById('emptyState');
         const lineCountBadge = document.getElementById('lineCountBadge');
-        
+
         // モード切替・UI要素
         const modePlayBtn = document.getElementById('modePlayBtn');
         const modeSyncBtn = document.getElementById('modeSyncBtn');
@@ -329,7 +327,6 @@
                 setTimeout(() => toast.remove(), 300);
             }, 3000);
         }
-
         // ユーティリティ: 秒数を MM:SS または MM:SS.d にフォーマット
         function formatTime(seconds, showDecimals = false) {
             if (seconds === null || seconds === undefined || isNaN(seconds)) return '--:--';
@@ -419,7 +416,6 @@
             }
             return parsed;
         }
-
         // スクリプト一覧のレンダリング
         function renderScript() {
             lineCountBadge.textContent = `${state.lines.length} 行`;
@@ -441,15 +437,15 @@
                 const row = document.createElement('div');
                 row.id = `script-row-${index}`;
                 row.className = `group rounded-xl p-3 border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-                    isActive 
-                        ? 'bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-500 shadow-sm' 
+                    isActive
+                        ? 'bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-500 shadow-sm'
                         : 'bg-white dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-300 dark:hover:border-slate-600'
                 }`;
 
                 // 左側：タイムスタンプバッジ + テキスト本文
                 const leftArea = document.createElement('div');
                 leftArea.className = `flex items-start gap-3 flex-1 ${state.mode === 'play' && hasTime ? 'cursor-pointer' : ''}`;
-                
+
                 if (state.mode === 'play') {
                     leftArea.addEventListener('click', () => {
                         if (hasTime) {
@@ -463,11 +459,11 @@
                 // タイムスタンプ表示バッジ
                 const timeBadge = document.createElement('span');
                 timeBadge.className = `font-mono text-xs px-2 py-1 rounded-lg shrink-0 mt-0.5 flex items-center gap-1 ${
-                    hasTime 
+                    hasTime
                         ? (isActive ? 'bg-indigo-600 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 font-medium')
                         : 'bg-slate-100 dark:bg-slate-700/50 text-slate-400 dark:text-slate-500'
                 }`;
-                timeBadge.innerHTML = hasTime 
+                timeBadge.innerHTML = hasTime
                     ? `<i data-lucide="play" class="w-3 h-3"></i>${formatTime(line.time, true)}`
                     : `未設定`;
 
@@ -546,6 +542,15 @@
 
             lucide.createIcons();
         }
+        // 音声ソースの切替（ファイル、保存済みプロジェクト、デモに共通）
+        function setAudioSource(blob, fileName, displayText) {
+            if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+            state.audioBlob = blob;
+            state.audioUrl = URL.createObjectURL(blob);
+            state.audioFileName = fileName;
+            audioPlayer.src = state.audioUrl;
+            audioFileNameDisplay.textContent = displayText;
+        }
 
         // 指定した時間から再生
         function playFromTime(seconds, lineIndex = -1) {
@@ -597,7 +602,6 @@
                 setActiveLine(matchedIndex, true);
             }
         }
-
         // テキストファイル読み込み
         textFileInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
@@ -629,16 +633,7 @@
         // 音声ファイル読み込み処理
         function handleAudioFile(file) {
             if (!file) return;
-            if (state.audioUrl) {
-                URL.revokeObjectURL(state.audioUrl);
-            }
-            state.audioBlob = file;
-            state.audioUrl = URL.createObjectURL(file);
-            state.audioFileName = file.name;
-            state.isDemoAudio = false;
-
-            audioPlayer.src = state.audioUrl;
-            audioFileNameDisplay.textContent = `選択中: ${file.name}`;
+            setAudioSource(file, file.name, `選択中: ${file.name}`);
             showToast(`音声「${file.name}」を読み込みました`, 'success');
         }
 
@@ -665,7 +660,6 @@
                 handleAudioFile(e.dataTransfer.files[0]);
             }
         });
-
         // ユーティリティ: BlobをBase64 DataURLに変換
         function blobToDataURL(blob) {
             return new Promise((resolve, reject) => {
@@ -736,13 +730,8 @@
                         if (data.audioDataUrl) {
                             const res = await fetch(data.audioDataUrl);
                             const blob = await res.blob();
-                            if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
-                            state.audioBlob = blob;
-                            state.audioUrl = URL.createObjectURL(blob);
-                            state.audioFileName = data.audioFileName || 'restored_audio';
-                            
-                            audioPlayer.src = state.audioUrl;
-                            audioFileNameDisplay.textContent = `復元済み: ${state.audioFileName}`;
+                            const fileName = data.audioFileName || 'restored_audio';
+                            setAudioSource(blob, fileName, `復元済み: ${fileName}`);
                             showToast('音声ファイルとスクリプトをまとめて復元しました！すぐに再生できます。', 'success');
                         } else {
                             showToast('スクリプトデータを読み込みました。音声ファイルも選択してください。', 'success');
@@ -758,7 +747,6 @@
             reader.readAsText(file);
             e.target.value = '';
         });
-
         // モード切替
         function switchMode(newMode) {
             state.mode = newMode;
@@ -809,11 +797,10 @@
             renderScript();
             showToast('すべてのタイムスタンプをリセットしました', 'info');
         });
-
         // デモデータ生成
         document.getElementById('demoBtn').addEventListener('click', async () => {
             showToast('デモ用のスクリプトとガイド音声を生成しています...', 'info');
-            
+
             const demoScript = [
                 { id: crypto.randomUUID(), text: "1. こんにちは！ScriptSyncのデモへようこそ。", time: 0.0 },
                 { id: crypto.randomUUID(), text: "2. 再生モードでは、このように任意の行をクリックするだけで、その場所から音声を再生できます。", time: 3.0 },
@@ -859,20 +846,13 @@
             }
 
             const blob = new Blob([buffer], { type: 'audio/wav' });
-            if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
-            state.audioBlob = blob;
-            state.audioUrl = URL.createObjectURL(blob);
-            state.audioFileName = 'demo_guide_chimes.wav';
-
-            audioPlayer.src = state.audioUrl;
-            audioFileNameDisplay.textContent = 'デモ音声: 3秒ごとの合図音 (15秒)';
+            setAudioSource(blob, 'demo_guide_chimes.wav', 'デモ音声: 3秒ごとの合図音 (15秒)');
             rawScriptInput.value = demoScript.map(l => `[${formatTime(l.time, true)}] ${l.text}`).join('\n');
             state.lines = demoScript;
             state.activeLineIndex = -1;
             switchMode('play');
             showToast('デモの準備が整いました！行をクリックして再生してみてください。', 'success');
         });
-
         // オーディオプレイヤーのイベントリスナー
         playPauseBtn.addEventListener('click', () => {
             if (!audioPlayer.src) {
